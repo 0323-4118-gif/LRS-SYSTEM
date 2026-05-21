@@ -1,0 +1,41 @@
+name: Scheduled Supabase Backup
+
+on:
+  schedule:
+    - cron: "0 16 * * *"
+  workflow_dispatch:
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+
+      - name: Install PostgreSQL tools
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+
+      - name: Create backup folder
+        run: mkdir -p backups
+
+      - name: Backup Supabase database
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          TIMESTAMP=$(date +"%Y-%m-%d_%H-%M-%S")
+          pg_dump "$SUPABASE_DB_URL" \
+            --format=custom \
+            --blobs \
+            --verbose \
+            --file="backups/jjl-isp-supabase-backup-$TIMESTAMP.dump" \
+            --table=public.tickets \
+            --table=public.profiles \
+            --table=public.audit_logs
+
+      - name: Upload backup artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: jjl-isp-supabase-backup
+          path: backups/*.dump
+          retention-days: 7
